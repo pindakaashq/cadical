@@ -18,7 +18,7 @@ constexpr int COUNTREF_COUNTS = 2;
 struct vivify_ref {
   bool vivify;
   std::size_t size;
-  std::array<uint64_t, COUNTREF_COUNTS> count = {0};
+  std::array<uint64_t, COUNTREF_COUNTS> count = {{0}};
   Clause *clause;
   vivify_ref () : vivify (false), size (0), clause (nullptr) {}
 };
