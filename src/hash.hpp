@@ -131,8 +131,9 @@ public:
     typename std::vector<stored_pair>::iterator ptr;
   };
 
-  const stored_pair tumb = std::make_pair<size_t, Key> (
-      0, reinterpret_cast<const Key> ((void *) 1));
+  // [PATCH] GCC 4.8 cannot parse a comma in a template argument list here.
+  const stored_pair tumb =
+      stored_pair (0, reinterpret_cast<const Key> ((void *) 1));
 
 private:
   std::vector<stored_pair> table;
