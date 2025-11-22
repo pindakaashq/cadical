@@ -165,7 +165,7 @@ void Internal::restart () {
   if (stable)
     stats.restart_stable++;
   LOG ("restart %" PRId64 "", stats.restart);
-  backtrack (reuse_trail ());
+  backtrack (reuse_trail (), true);
 
   lim.restart = stats.conflicts + opts.restartint;
   LOG ("new restart limit at %" PRId64 " conflicts", lim.restart);
