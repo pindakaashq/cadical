@@ -1,4 +1,5 @@
 #include "cadical.hpp"
+#include "ccadical.h"
 #include "contract.hpp"
 #include "internal.hpp"
 #include <atomic>
@@ -591,7 +592,7 @@ int Solver::declare_one_more_variable () {
   REQUIRE_VALID_OR_SOLVING_STATE ();
   if (state () != SOLVING)
     transition_to_steady_state ();
-  if (state () == SOLVING && external->propagator)
+  if (state () == SOLVING && external->propagator.data)
     // propagator more probably declares only used things
     external->reset_extended (); 
   int new_max_var = external->max_var + 1;
@@ -1061,7 +1062,7 @@ bool Solver::flip (int lit) {
   REQUIRE_VALID_STATE ();
   REQUIRE_VALID_LIT (lit);
   REQUIRE (state () == SATISFIED, "can only flip value in satisfied state");
-  REQUIRE (!external->propagator,
+  REQUIRE (!external->propagator.data,
            "can only flip when no external propagator is present");
   bool res = external->flip (lit);
   LOG_API_CALL_RETURNS ("flip", lit, res);
@@ -1074,7 +1075,7 @@ bool Solver::flippable (int lit) {
   REQUIRE_VALID_STATE ();
   REQUIRE_VALID_LIT (lit);
   REQUIRE (state () == SATISFIED, "can only flip value in satisfied state");
-  REQUIRE (!external->propagator,
+  REQUIRE (!external->propagator.data,
            "can only flip when no external propagator is present");
   bool res = external->flippable (lit);
   LOG_API_CALL_RETURNS ("flippable", lit, res);
@@ -1239,12 +1240,12 @@ void Solver::disconnect_fixed_listener () {
 
 /*===== IPASIR-UP BEGIN ==================================================*/
 
-void Solver::connect_external_propagator (ExternalPropagator *propagator) {
+void Solver::connect_external_propagator (CExternalPropagator propagator) {
   TRACE (connect_propagator, "connect_external_propagator");
   // LOG_API_CALL_BEGIN ("connect_external_propagator");
   REQUIRE_READY_STATE ();
-  REQUIRE (propagator, "can not connect zero propagator");
-  REQUIRE (!external->propagator,
+  REQUIRE (propagator.data, "can not connect zero propagator");
+  REQUIRE (!external->propagator.data,
            "can not connect more than one propagator");
 
   if (state () != CONFIGURING)
@@ -1255,7 +1256,7 @@ void Solver::connect_external_propagator (ExternalPropagator *propagator) {
 #endif
   internal->connect_propagator ();
   internal->external_prop = true;
-  internal->external_prop_is_lazy = propagator->is_lazy;
+  internal->external_prop_is_lazy = propagator.is_lazy;
   LOG_API_CALL_END ("connect_external_propagator");
 }
 
@@ -1263,12 +1264,12 @@ void Solver::disconnect_external_propagator () {
   TRACE (disconnect_propagator, "disconnect_external_propagator");
   // LOG_API_CALL_BEGIN ("disconnect_external_propagator");
   REQUIRE_READY_STATE ();
-  REQUIRE (external->propagator,
+  REQUIRE (external->propagator.data,
            "can not disconnect propagator without a connected propagator");
   transition_to_steady_state ();
   external->reset_observed_vars ();
 
-  external->propagator = 0;
+  external->propagator = empty_propagator;
   external->trace_api_file = 0;
   internal->set_changed_val ();
   internal->external_prop = false;
@@ -1281,7 +1282,7 @@ void Solver::add_observed_var (int idx) {
   TRACE (observe, "observe", idx);
   REQUIRE_VALID_OR_SOLVING_STATE ();
   REQUIRE_VALID_MOLTEN_LIT (idx);
-  REQUIRE (external->propagator,
+  REQUIRE (external->propagator.data,
            "can not observe variables without a connected propagator");
   REQUIRE (internal->observe_change_allowed, 
            "not allowed to observe new variable in that state of the solver.");
@@ -1299,7 +1300,7 @@ void Solver::remove_observed_var (int idx) {
   TRACE (unobserve, "unobserve", idx);
   REQUIRE_VALID_OR_SOLVING_STATE ();
   REQUIRE_VALID_LIT (idx);
-  REQUIRE (external->propagator,
+  REQUIRE (external->propagator.data,
            "can not unobserve variables without a connected propagator");
   REQUIRE (internal->observe_change_allowed, 
            "not allowed to unobserve variables in that state of the solver.");
@@ -1317,7 +1318,7 @@ void Solver::reset_observed_vars () {
   TRACE (reset_observed, "reset_observed");
   REQUIRE_VALID_OR_SOLVING_STATE ();
   REQUIRE (
-      external->propagator,
+      external->propagator.data,
       "can not reset observed variables without a connected propagator");
   REQUIRE (internal->observe_change_allowed, 
       "not allowed to unobserve variables in that state of the solver.");
@@ -1755,8 +1756,8 @@ void Solver::dump_cnf () {
 
 /*------------------------------------------------------------------------*/
 
-ExternalPropagator *Solver::get_propagator () {
-  return external->propagator;
+CExternalPropagator *Solver::get_propagator () {
+  return (external->propagator.data == nullptr) ? nullptr : &external->propagator;
 }
 
 bool Solver::observed (int lit) {
@@ -1796,7 +1797,7 @@ void Solver::force_backtrack (int new_level) {
            "can not force backtrack outside of solving");
   REQUIRE (state () != UNSATISFIED,
            "can not backtrack in unsatisfied state");
-  REQUIRE (external->propagator,
+  REQUIRE (external->propagator.data,
            "can not force backtrack without a connected propagator");
   REQUIRE (internal->forced_backt_allowed,
            "not allowed to force backtrack in that state of the solver.");
@@ -1824,7 +1825,7 @@ bool Solver::force_unassign (int lit) {
            "can not force backtrack outside of solving");
   REQUIRE (state () != UNSATISFIED,
            "can not backtrack in unsatisfied state");
-  REQUIRE (external->propagator,
+  REQUIRE (external->propagator.data,
            "can not force unassign without a connected propagator");
   REQUIRE_VALID_LIT (lit);
   REQUIRE (external->observed (lit),
