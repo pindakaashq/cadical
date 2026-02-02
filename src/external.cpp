@@ -1,3 +1,4 @@
+#include "ccadical.h"
 #include "flags.hpp"
 #include "internal.hpp"
 #include "message.hpp"
@@ -11,7 +12,8 @@ namespace CaDiCaL {
 External::External (Internal *i)
     : internal (i), max_var (0), vsize (0), extended (false),
       concluded (false), terminator (0), learner (0), fixed_listener (0),
-      propagator (0), trace_api_file (0), solution (0), vars (max_var) {
+      propagator (empty_propagator), trace_api_file (0), solution (0),
+      vars (max_var) {
   assert (internal);
   assert (!internal->external);
   internal->external = this;
@@ -302,7 +304,7 @@ void External::assume (int elit) {
 bool External::flip (int elit) {
   assert (elit);
   assert (elit != INT_MIN);
-  assert (!propagator);
+  assert (!propagator.data);
 
   int eidx = abs (elit);
   if (eidx > max_var)
@@ -321,7 +323,7 @@ bool External::flip (int elit) {
 bool External::flippable (int elit) {
   assert (elit);
   assert (elit != INT_MIN);
-  assert (!propagator);
+  assert (!propagator.data);
 
   int eidx = abs (elit);
   if (eidx > max_var)
@@ -418,7 +420,7 @@ void External::unphase (int elit) {
 // solver will backtrack to undo this assignment.
 //
 void External::add_observed_var (int elit) {
-  assert (propagator); // REQ is in Solver::add_observed_var
+  assert (propagator.data); // REQ is in Solver::add_observed_var
 
   assert (elit);
   assert (elit != INT_MIN);
@@ -480,7 +482,7 @@ void External::add_observed_var (int elit) {
   // not on the current level)
   internal->add_observed_var (ilit);
 
-  if (propagator->is_lazy)
+  if (propagator.is_lazy)
     return;
 
   // In case this variable was already assigned (e.g. via unit clause) and
@@ -502,11 +504,12 @@ void External::add_observed_var (int elit) {
 
   std::vector<int> assigned;
   assigned.push_back (unit);
-  propagator->notify_assignment (assigned);
+  propagator.notify_assignment (propagator.data, assigned.data (),
+                                assigned.size ());
 }
 
 void External::remove_observed_var (int elit) {
-  assert (propagator); // REQ is in Solver::remove_observed_var
+  assert (propagator.data); // REQ is in Solver::remove_observed_var
 
   int eidx = abs (elit);
 
@@ -530,7 +533,7 @@ void External::remove_observed_var (int elit) {
 
 void External::reset_observed_vars () {
   // Shouldn't be called if there is no connected propagator
-  assert (propagator); // REQ is in Solver::reset_observed_vars
+  assert (propagator.data); // REQ is in Solver::reset_observed_vars
   reset_extended ();
 
   internal->notified = 0;
@@ -606,7 +609,7 @@ bool External::force_unassign (int elit) {
 }
 
 void External::force_backtrack (int new_level) {
-  assert (propagator); // REQ is is in Solver::force_backtrack
+  assert (propagator.data); // REQ is is in Solver::force_backtrack
 
   LOG ("force backtrack to level %d", new_level);
   internal->force_backtrack (new_level);
@@ -883,7 +886,7 @@ void External::check_assignment (int (External::*a) (int) const) {
   // reconstruction is allowed to touch the previously observed variables so
   // there is no guarantee that the final model will satisfy these clauses.)
   for (const auto &forgettables : forgettable_original) {
-    if (!propagator)
+    if (!propagator.data)
       break;
     presence_flag = true;
     satisfied = false;
