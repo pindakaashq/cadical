@@ -1,6 +1,21 @@
 #ifndef _inttypes_h_INCLUDED
 #define _inttypes_h_INCLUDED
 
+#ifdef _MSC_VER
+#include <intrin.h>
+#define __builtin_unreachable() __assume(0)
+#define __PRETTY_FUNCTION__ __FUNCSIG__
+// GCC turns read prefetches with locality 1 into 'prefetcht2' on x86.
+#if defined(_M_IX86) || defined(_M_X64)
+#define __builtin_prefetch(ADDRESS, RW, LOCALITY) \
+  _mm_prefetch ((const char *) (ADDRESS), _MM_HINT_T2)
+#elif defined(_M_ARM) || defined(_M_ARM64)
+#define __builtin_prefetch(ADDRESS, RW, LOCALITY) __prefetch (ADDRESS)
+#else
+#define __builtin_prefetch(ADDRESS, RW, LOCALITY) ((void) 0)
+#endif
+#endif
+
 // This is an essence a wrapper around '<cinttypes>' respectively
 // 'inttypes.h' in order to please the 'MinGW' cross-compiler (we are using
 // 'i686-w64-mingw32-gcc') to produce correct 'printf' style formatting for

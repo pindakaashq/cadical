@@ -159,7 +159,12 @@ static uint64_t hash_time () {
 
 extern "C" {
 #include <sys/types.h>
+#ifdef _MSC_VER
+#include <process.h>
+#define getpid _getpid
+#else
 #include <unistd.h>
+#endif
 }
 
 namespace CaDiCaL {

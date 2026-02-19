@@ -45,8 +45,8 @@ struct ClauseOrBinary {
     // everything in 64 bits) to have `binary` in both branches and we rely
     // on the fact that there are at the same position.
     struct ClausePtr {
-      bool binary : 1;
-#if ((ULONG_MAX) == (UINT_MAX))
+      uintptr_t binary : 1;
+#if ((UINTPTR_MAX) == (UINT32_MAX))
       // 32-bit version: we use all bits, but enforce that binary is
       // at the first bit for compatibility with TaggedBinary below.
       int32_t padding : 31;
@@ -57,7 +57,7 @@ struct ClauseOrBinary {
       ClausePtr () : binary (0), clause_ptr (0){};
     } clause;
     struct TaggedBinary {
-      bool binary : 1;
+      unsigned binary : 1;
       // 31 bits for first literal, hence we might overflow. In those
       // cases, we handle the clause as a long clause
       unsigned first_literal : 31;

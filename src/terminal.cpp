@@ -1,5 +1,10 @@
 #include "internal.hpp"
 
+#ifdef _MSC_VER
+#include <io.h>
+#define isatty _isatty
+#endif
+
 namespace CaDiCaL {
 
 Terminal::Terminal (FILE *f) : file (f), reset_on_exit (false) {
