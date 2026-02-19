@@ -54,7 +54,7 @@ ClauseOrBinary::ClauseOrBinary (Internal *internal, Clause *c) {
       return;
     }
   }
-#if ((ULONG_MAX) != (UINT_MAX))
+#if ((UINTPTR_MAX) != (UINT32_MAX))
   assert ((reinterpret_cast<uintptr_t> (c) & ((uintptr_t) 1 << 63)) == 0);
 #endif
   tagged.clause.clause_ptr = reinterpret_cast<uintptr_t> (c);
@@ -66,7 +66,7 @@ ClauseOrBinary::ClauseOrBinary (Internal *internal, Clause *c) {
 }
 
 ClauseOrBinary::ClauseOrBinary (Clause *c) {
-#if ((ULONG_MAX) != (UINT_MAX))
+#if ((UINTPTR_MAX) != (UINT32_MAX))
   assert ((reinterpret_cast<uintptr_t> (c) & ((uintptr_t) 1 << 63)) == 0);
 #endif
   assert (c->size != 2);
@@ -106,7 +106,7 @@ ClauseOrBinary::ClauseOrBinary (Internal *internal, Clause *c, int lit,
     tagged.b.other = lit;
     return;
   }
-#if ((ULONG_MAX) != (UINT_MAX))
+#if ((UINTPTR_MAX) != (UINT32_MAX))
   assert ((reinterpret_cast<uintptr_t> (c) & ((uintptr_t) 1 << 63)) == 0);
 #endif
   tagged.clause.clause_ptr = reinterpret_cast<uintptr_t> (c);
@@ -618,7 +618,8 @@ bool Internal::walk_flip_lit (Walker &walker, int lit) {
     // values.
 #if defined(LOGGING) || !defined(NDEBUG)
     int64_t made = 0;
-    static_assert (sizeof (*i) == 16, "ClauseOrBinary ticks difference");
+    static_assert (sizeof (*i) == 8 + sizeof (void *),
+                   "ClauseOrBinary ticks difference");
 #else
     static_assert (sizeof (*i) == 8, "ClauseOrBinary ticks difference");
 #endif

@@ -6,6 +6,13 @@
 #include "internal.hpp"
 #include "signal.hpp" // Separate, only need for apps.
 
+#ifdef _MSC_VER
+#include <io.h>
+#define isatty _isatty
+#define popen _popen
+#define pclose _pclose
+#endif
+
 /*------------------------------------------------------------------------*/
 
 namespace CaDiCaL {
@@ -946,7 +953,7 @@ int App::main (int argc, char **argv) {
   solver->resources ();
   solver->section ("shutting down");
   solver->message ("exit %d", res);
-#ifndef QUIET
+#if !defined(QUIET) && !defined(_WIN32)
   if (!res && Signal::received () == SIGALRM && !solver->get ("quiet")) {
     fputs ("c Timeout reached! 😅 This instance is a real thinker.\n"
            "c 🚧 🚧 🚧 Please consider contributing it to the page\n"
@@ -1007,8 +1014,12 @@ void App::init () {
 /*------------------------------------------------------------------------*/
 
 App::App ()
-    : solver (0), time_limit (-1), force_strict_parsing (false),
-      force_writing (false), max_var (0), signal_value (0) {
+    : solver (0),
+#ifndef _WIN32
+      time_limit (-1),
+#endif
+      force_strict_parsing (false), force_writing (false), max_var (0),
+      signal_value (0) {
 } // Only partially initialize the app.
 
 App::~App () {

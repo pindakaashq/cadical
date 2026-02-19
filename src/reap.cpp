@@ -3,6 +3,10 @@
 #include <climits>
 #include <cstring>
 
+#ifdef _MSC_VER
+#include <intrin.h>
+#endif
+
 namespace CaDiCaL {
 
 void Reap::init () {
@@ -29,7 +33,15 @@ Reap::Reap () {
 }
 
 static inline unsigned leading_zeroes_of_unsigned (unsigned x) {
-  return x ? __builtin_clz (x) : sizeof (unsigned) * 8;
+  if (!x)
+    return sizeof (unsigned) * 8;
+#ifdef _MSC_VER
+  unsigned long index;
+  _BitScanReverse (&index, x);
+  return (unsigned) (sizeof (unsigned) * 8 - 1 - index);
+#else
+  return (unsigned) __builtin_clz (x);
+#endif
 }
 
 void Reap::push (unsigned e) {

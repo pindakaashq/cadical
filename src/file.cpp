@@ -12,8 +12,22 @@ extern "C" {
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+#ifdef _MSC_VER
+#include <io.h>
+#else
 #include <unistd.h>
+#endif
 }
+
+#ifdef _MSC_VER
+#define R_OK 4
+#define W_OK 2
+#define S_ISDIR(MODE) (((MODE) & _S_IFMT) == _S_IFDIR)
+#define S_ISFIFO(MODE) (((MODE) & _S_IFMT) == _S_IFIFO)
+#define access _access
+#define popen _popen
+#define pclose _pclose
+#endif
 
 #if defined(__APPLE__) || defined(__MACH__)
 
