@@ -103,6 +103,7 @@ void ccadical_unphase (CCaDiCaL *wrapper, int lit);
 /*------------------------------------------------------------------------*/
 
 CCaDiCaL *ccadical_copy(CCaDiCaL *slv);
+CCaDiCaL *ccadical_copy_with_propagator(CCaDiCaL *src, CExternalPropagator prop);
 
 struct _CTracer {
 	void* data;
