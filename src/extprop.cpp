@@ -1193,7 +1193,9 @@ bool Internal::external_check_solution () {
 
     if (is_consistent) {
       LOG ("Found solution is approved by external propagator.");
-      return true;
+      // [PATCH] The propagator can create variables while it checks the
+      // model. They are not assigned yet, so the search must continue.
+      return satisfied ();
     }
 
     bool has_external_clause = ask_external_clause ();
