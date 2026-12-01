@@ -1193,7 +1193,7 @@ bool Internal::external_check_solution () {
 
     if (is_consistent) {
       LOG ("Found solution is approved by external propagator.");
-      return true;
+      return satisfied ();
     }
 
     bool has_external_clause = ask_external_clause ();
