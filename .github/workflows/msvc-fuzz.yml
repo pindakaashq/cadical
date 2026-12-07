@@ -1,0 +1,100 @@
+# One-off fuzzing run of the MSVC build with 'mobical' (model-based tester).
+name: MSVC fuzzing
+
+on:
+  push:
+    branches: [msvc-fuzz]
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: Fuzzing time per job in minutes
+        default: "45"
+
+jobs:
+  fuzz:
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - { runner: windows-latest, arch: x64 }
+          - { runner: windows-latest, arch: x86 }
+          - { runner: windows-11-arm, arch: arm64 }
+        config: [assert, ndebug]
+    name: fuzz (${{ matrix.target.arch }}, ${{ matrix.config }})
+    runs-on: ${{ matrix.target.runner }}
+    timeout-minutes: 90
+    env:
+      MINUTES: ${{ inputs.minutes || '45' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: ${{ matrix.target.arch }}
+
+      - name: Build the library, mobical, and a mutant
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $shim = (Resolve-Path .github\msvc-fuzz).Path
+          New-Item -ItemType Directory -Force build\app, build\mutant | Out-Null
+          Set-Location build
+          $cxx = @('/nologo', '/EHsc', '/O2', '/W3', '/std:c++14', '/MP', '/DNBUILD', '/DNUNLOCKED', '/I..\src')
+          $cc = @('/nologo', '/O2', '/std:c11', '/DNBUILD', '/DNUNLOCKED', '/I..\src')
+          if ('${{ matrix.config }}' -eq 'ndebug') { $cxx += '/DNDEBUG'; $cc += '/DNDEBUG' }
+          $sources = Get-ChildItem ..\src\*.cpp | Where-Object { $_.Name -notin 'cadical.cpp', 'mobical.cpp' }
+          cl @cxx /c @($sources.FullName)
+          if ($LASTEXITCODE) { throw 'library compilation failed' }
+          cl @cc /c ..\src\citten.c
+          if ($LASTEXITCODE) { throw 'citten compilation failed' }
+          $objects = (Get-ChildItem *.obj).Name
+          lib /nologo /OUT:cadical.lib @objects
+          if ($LASTEXITCODE) { throw 'lib failed' }
+
+          cl @cxx "/I$shim" "/FI$shim\mobical_win.h" /c ..\src\mobical.cpp /Foapp\mobical.obj
+          if ($LASTEXITCODE) { throw 'mobical compilation failed' }
+          link /nologo /OUT:mobical.exe app\mobical.obj cadical.lib psapi.lib
+          if ($LASTEXITCODE) { throw 'mobical link failed' }
+          .\mobical.exe --version
+
+          # The mutant never flips a witness literal when it extends the model,
+          # so its models can violate eliminated clauses.
+          $original = Get-Content ..\src\extend.cpp -Raw
+          $mutated = $original.Replace('vals[var] = !vals[var];', '/* mutant */;')
+          if ($mutated -eq $original) { throw 'the mutation did not apply' }
+          Set-Content mutant\extend.cpp $mutated -NoNewline
+          cl @cxx /c mutant\extend.cpp /Fomutant\extend.obj
+          if ($LASTEXITCODE) { throw 'mutant compilation failed' }
+          $mutantObjects = @($objects | Where-Object { $_ -ne 'extend.obj' }) + 'mutant\extend.obj'
+          lib /nologo /OUT:cadical-mutant.lib @mutantObjects
+          if ($LASTEXITCODE) { throw 'mutant lib failed' }
+          link /nologo /OUT:mobical-mutant.exe app\mobical.obj cadical-mutant.lib psapi.lib
+          if ($LASTEXITCODE) { throw 'mutant link failed' }
+
+      - name: Check that mobical detects the mutant
+        shell: pwsh
+        run: |
+          Set-Location build
+          $r = & ..\.github\msvc-fuzz\fuzz.ps1 -Exe mobical-mutant.exe -Out bite -Minutes 10 -MaxRuns 50
+          "### Mutant (${{ matrix.target.arch }}, ${{ matrix.config }}): $($r.Fails) of $($r.Runs) runs failed" >> $env:GITHUB_STEP_SUMMARY
+          if ($r.Fails -eq 0) { throw 'mobical did not detect the mutant' }
+
+      - name: Fuzz
+        shell: pwsh
+        run: |
+          Set-Location build
+          $r = & ..\.github\msvc-fuzz\fuzz.ps1 -Exe mobical.exe -Out fuzz -Minutes $env:MINUTES
+          "### Fuzz (${{ matrix.target.arch }}, ${{ matrix.config }})" >> $env:GITHUB_STEP_SUMMARY
+          '```' >> $env:GITHUB_STEP_SUMMARY
+          Get-Content fuzz\summary.txt >> $env:GITHUB_STEP_SUMMARY
+          '```' >> $env:GITHUB_STEP_SUMMARY
+          if ($r.Fails -or $r.Timeouts) { throw "$($r.Fails) failures and $($r.Timeouts) timeouts" }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fuzz-${{ matrix.target.arch }}-${{ matrix.config }}
+          path: |
+            build/fuzz
+            build/bite/summary.txt
+          if-no-files-found: ignore
