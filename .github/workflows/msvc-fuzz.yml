@@ -8,7 +8,7 @@ on:
     inputs:
       minutes:
         description: Fuzzing time per job in minutes
-        default: "45"
+        default: "150"
 
 jobs:
   fuzz:
@@ -20,14 +20,11 @@ jobs:
           - { runner: windows-latest, arch: x86 }
           - { runner: windows-11-arm, arch: arm64 }
         config: [assert, ndebug]
-        # CaDiCaL's walk.cpp asserts a 64-bit size of 'ClauseOrBinary' in builds with assertions.
-        exclude:
-          - { target: { runner: windows-latest, arch: x86 }, config: assert }
     name: fuzz (${{ matrix.target.arch }}, ${{ matrix.config }})
     runs-on: ${{ matrix.target.runner }}
-    timeout-minutes: 90
+    timeout-minutes: 210
     env:
-      MINUTES: ${{ inputs.minutes || '45' }}
+      MINUTES: ${{ inputs.minutes || '150' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -78,8 +75,11 @@ jobs:
         shell: pwsh
         run: |
           Set-Location build
-          $r = & ..\.github\msvc-fuzz\fuzz.ps1 -Exe mobical-mutant.exe -Out bite -Minutes 10 -MaxRuns 50
+          $r = & ..\.github\msvc-fuzz\fuzz.ps1 -Exe mobical-mutant.exe -Out bite -Minutes 5
           "### Mutant (${{ matrix.target.arch }}, ${{ matrix.config }}): $($r.Fails) of $($r.Runs) runs failed" >> $env:GITHUB_STEP_SUMMARY
+          '```' >> $env:GITHUB_STEP_SUMMARY
+          Get-Content bite\summary.txt | Select-String -NotMatch '^  ' >> $env:GITHUB_STEP_SUMMARY
+          '```' >> $env:GITHUB_STEP_SUMMARY
           if ($r.Fails -eq 0) { throw 'mobical did not detect the mutant' }
 
       - name: Fuzz
