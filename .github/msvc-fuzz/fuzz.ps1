@@ -22,15 +22,17 @@ $results = 1..$Workers | ForEach-Object -ThrottleLimit $Workers -Parallel {
   while ((Get-Date) -lt $deadline -and ($maxRuns -eq 0 -or $runs -lt $maxRuns)) {
     $seed = [uint64] $rng.NextInt64()
     $log = Join-Path $out "$seed"
-    $p = Start-Process -FilePath $exe -ArgumentList @('--do-not-fork', "$seed") `
-      -NoNewWindow -PassThru -RedirectStandardOutput "$log.out" -RedirectStandardError "$log.err"
-    $null = $p.Handle # Without the handle, 'ExitCode' stays empty.
+    # 'cmd' owns the log files, so they are closed when it exits.
+    $info = [System.Diagnostics.ProcessStartInfo]::new('cmd.exe')
+    $info.Arguments = "/d /c `"`"$exe`" --do-not-fork $seed > `"$log.out`" 2> `"$log.err`"`""
+    $info.UseShellExecute = $false
+    $p = [System.Diagnostics.Process]::Start($info)
     if (-not $p.WaitForExit($timeout * 1000)) {
-      $p.Kill(); $p.WaitForExit(); $timeouts += $seed
+      $p.Kill($true); $p.WaitForExit(); $timeouts += $seed
     } elseif ($p.ExitCode -ne 0) {
       $fails += "$seed (exit $($p.ExitCode))"
     } else {
-      Remove-Item "$log.out", "$log.err"
+      Remove-Item "$log.out", "$log.err" -ErrorAction SilentlyContinue
     }
     $runs++
   }

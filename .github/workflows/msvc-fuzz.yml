@@ -20,6 +20,9 @@ jobs:
           - { runner: windows-latest, arch: x86 }
           - { runner: windows-11-arm, arch: arm64 }
         config: [assert, ndebug]
+        # CaDiCaL's walk.cpp asserts a 64-bit size of 'ClauseOrBinary' in builds with assertions.
+        exclude:
+          - { target: { runner: windows-latest, arch: x86 }, config: assert }
     name: fuzz (${{ matrix.target.arch }}, ${{ matrix.config }})
     runs-on: ${{ matrix.target.runner }}
     timeout-minutes: 90
