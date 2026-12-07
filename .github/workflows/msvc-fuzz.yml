@@ -100,4 +100,6 @@ jobs:
           path: |
             build/fuzz
             build/bite/summary.txt
+            build/bite/*.trace
+            build/bite/*.err
           if-no-files-found: ignore

@@ -67,10 +67,16 @@ $summary | Set-Content (Join-Path $Out 'summary.txt')
 $summary | Write-Host
 
 # Write the trace of every failing seed, so that it can be replayed elsewhere.
+$written = 0
 foreach ($entry in @($fails) + @($timeouts)) {
   $seed, $size = ($entry -split ' ')[0, 1]
   $flag = if ($size -eq 'default') { @() } else { @($size) }
-  & $Exe --do-not-execute @flag "$seed" (Join-Path $Out "$seed.trace") *> $null
+  $trace = Join-Path $Out "$seed.trace"
+  & $Exe --do-not-execute @flag "$seed" $trace *> (Join-Path $Out "$seed.trace.log")
+  if (Test-Path $trace) { $written++ }
 }
+"traces written: $written (last exit code $LASTEXITCODE)" | Tee-Object -Append (Join-Path $Out 'summary.txt') | Write-Host
+# The exit code of the last trace write must not decide the step result.
+$global:LASTEXITCODE = 0
 
 [pscustomobject] @{ Runs = $runs; Fails = $fails.Count; Timeouts = $timeouts.Count }
